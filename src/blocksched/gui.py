@@ -35,10 +35,12 @@ def _reservations(db: str, modified: float, start: date, end: date):
     return load_reservations(db, start - timedelta(days=7), end)
 
 
-def render(db_path: str, rules_path: str | None = None, key: str = "bs") -> None:
+def render(db_path: str, rules_path: str | None = None, key: str = "bs", db_input: bool = True) -> None:
+    """The whole tool. A host app (the reporting tool's Block scheduling tab) passes its own database path with
+    db_input=False, and widget keys are prefixed with `key` so they don't clash with the host's."""
     st.subheader("Block scheduling: IBIF and THC AVT Imaging")
     c1, c2, c3 = st.columns([2, 1, 1])
-    db = c1.text_input("Reporting database", db_path, key=f"{key}.db")
+    db = c1.text_input("Reporting database", db_path, key=f"{key}.db") if db_input else str(db_path)
     end = c3.date_input("To", date.today() - timedelta(days=1), key=f"{key}.to")
     start = c2.date_input("From", end - timedelta(weeks=26), key=f"{key}.from")
     try:
@@ -66,7 +68,8 @@ def render(db_path: str, rules_path: str | None = None, key: str = "bs") -> None
     with tabs[4]:
         comply_view(reservations, a, rules, start, end, key)
     with tabs[5]:
-        st.write("The rules in use (change them in a rules file; see the manual, section 6).")
+        st.write(f"The rules in use: {f'`{rules_path}` over the defaults' if rules_path else 'the defaults'} "
+                 "(change them in a rules file; see the manual, section 6).")
         st.json(rules.raw, expanded=False)
 
 

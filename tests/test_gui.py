@@ -36,3 +36,20 @@ def test_gui_reports_a_missing_database(tmp_path, monkeypatch):
     monkeypatch.setenv("BLOCKSCHED_DB", str(tmp_path / "none.duckdb"))
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception and "no database" in at.error[0].value
+
+
+def test_render_embedded_without_database_input(tmp_path):
+    """As the reporting tool's tab calls it: its own database path, no path box, a rules file."""
+    db = make_db(tmp_path / "demo.duckdb", semester())
+    rules = tmp_path / "rules.yaml"
+    rules.write_text("instrument_threshold:\n  prime_hours_per_week: 30\n")
+
+    def host(db_path, rules_path):
+        from blocksched.gui import render
+        render(db_path, rules_path, key="host", db_input=False)
+
+    at = AppTest.from_function(host, args=(str(db), str(rules)), default_timeout=60).run()
+    at.date_input(key="host.to").set_value(date(2026, 11, 29)).run()
+    at.date_input(key="host.from").set_value(date(2026, 9, 7)).run()
+    assert not at.exception and not at.text_input
+    assert at.dataframe[0].value.iloc[0]["Status"] == "Below threshold"   # 24 h a week, rules file sets 30
