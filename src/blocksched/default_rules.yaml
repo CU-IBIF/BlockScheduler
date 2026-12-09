@@ -1,0 +1,71 @@
+# Block scheduling rules: the policy's numbers, as settings. Each setting names the policy clause (P1-P17,
+# docs/REQUIREMENTS.md section 2) it comes from. Copy this file, change it, and pass it with --rules
+# (or set BLOCKSCHED_RULES). A setting left out takes the default below.
+version: 1
+
+prime_hours:                      # P4: "Prime Hours" (M-F, 8A-5P)
+  days: [Mon, Tue, Wed, Thu, Fri]
+  start: "08:00"
+  end: "17:00"
+  holidays: []                    # dates (YYYY-MM-DD) with no prime hours, e.g. university holidays
+
+scope:
+  # Resources covered: those whose core (Resources.Core / Label) or one of whose affiliations is one of these
+  # (case, spaces and underscores ignored), as in the reporting tool's tracking.usage_workbook_scope.
+  cores: [IBIF, THC AVT Imaging]
+  categories: []                  # optional: only these Resources.Category values (e.g. [Microscope]); empty = all
+  include_resources_not_in_access: false
+  # Reservations whose fund-org is one of these keywords are core-staff time, not user demand (D-03).
+  exclude_fund_org_keywords: [Maintenance, Outage, Development, Rework]
+
+demand:
+  # D-01: booked time (Begin to End) of reservations with Status = Created.
+  statuses: [created]
+
+instrument_threshold:             # P4
+  prime_hours_per_week: 20        # demand must EXCEED this ...
+  consecutive_weeks: 4            # ... for at least this many consecutive weeks
+
+power_user:                       # P1
+  single_resource_hours_per_week: 16     # more than this on one resource, or
+  combined_hours_per_week: 24            # more than this across all resources in scope,
+  min_consecutive_weeks: 5               # in every week of a run longer than one month (D-04: 5 weeks)
+  long_term_min_weeks: 13                # a run of at least this many weeks is "long-term", else "short-term"
+  hours_basis: all                       # all: every hour (P1 doesn't limit it to prime hours); prime: prime only
+  current_within_weeks: 2                # a run ending this close to the end of the period is "current"
+
+planner:                          # starting block plan (P2, P6, P7, P10, P11)
+  basis_weeks: 8                  # the plan is based on the last N complete weeks of the period
+  min_group_weekly_prime_hours: 4 # groups below this (average) get no dedicated block unless they are power users
+  max_block_prime_hours: 4        # P6
+  min_block_hours: 2              # shortest block the planner proposes
+  one_block_per_group_per_day: true      # avoids building a full prime day for one group (P7)
+  round_to_hours: 1
+
+open_slots:                       # P10, P11, P12
+  min_prime_hours: 8
+  block_hours: 4
+  count: 2
+  seminar:                        # Biomedical Sciences departmental seminar (TO CONFIRM: day and time)
+    day: Thu
+    start: "12:00"
+    end: "13:00"
+  seminar_override_resources: []  # resources where a majority of non-power users agreed to open time in the seminar
+  advance_days_all: 14            # nobody may reserve an open slot more than 14 days ahead
+  advance_hours_power_users: 48   # power users: not more than 48 hours ahead
+
+compliance:                       # P8, P9, P14, P15
+  reserve_ahead_hours: 48         # 48-Hour Rule
+  late_cancel_hours: 48
+  regular_late_cancel_count: 2    # "regularly cancels": this many late cancellations ...
+  regular_late_cancel_weeks: 8    # ... within this many weeks
+  underuse_utilization: 0.5       # a block week with less than this share used counts as under-used
+  underuse_weeks: 4
+  underuse_weeks_power_user_high_demand: 3
+  high_demand_open_utilization: 0.75     # "otherwise high usage": open slots at least this full that week
+  suspend_fund_org_keywords: [Maintenance, Outage]   # P14: these reservations suspend the block
+
+review:                           # P16
+  min_reviews_per_year: 3
+  max_days_between_reviews: 122
+  history: {}                     # resource: [review dates], e.g. {"Confocal Microscope": [2026-01-12, 2026-05-04]}

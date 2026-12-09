@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blocksched"
+version = "0.1.0"
+description = "Block scheduling and power-user analysis for the IBIF and THC AVT imaging cores, on the Reservation Reporting Database"
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb>=1.1",
+    "PyYAML>=6.0",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+gui = ["streamlit>=1.54", "pandas>=2.0"]
+
+[project.scripts]
+blocksched = "blocksched.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+blocksched = ["default_rules.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
