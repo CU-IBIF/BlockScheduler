@@ -96,8 +96,14 @@ def power_view(a: Analysis) -> None:
              f"{pu['long_term_min_weeks']}+ weeks is long-term.")
     only = st.toggle("Only power users", True)
     st.dataframe(frame(power_users_table(a, eligible_only=only)), hide_index=True, width="stretch")
-    with st.expander("Weekly hours (* = qualifying week)"):
-        st.dataframe(frame(power_user_weeks_table(a)), hide_index=True)
+    with st.expander("Weekly hours (highlighted = qualifying week)"):
+        weeks = power_user_weeks_table(a)
+        df = frame(weeks)
+        marked = pd.DataFrame("", index=df.index, columns=df.columns)
+        for r, c in weeks.highlight:
+            marked.iat[r, c] = "background-color: #FCE4D6"
+        st.dataframe(df.style.apply(lambda _: marked, axis=None).format(precision=1, subset=list(df.columns[2:])),
+                     hide_index=True)
 
 
 def plan_view(a: Analysis, rules: Rules, key: str) -> None:

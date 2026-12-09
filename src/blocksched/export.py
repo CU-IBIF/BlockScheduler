@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -23,7 +23,8 @@ from .timeutil import week_label
 @dataclass
 class Table:
     headers: list[str]
-    rows: list[list]
+    rows: list[list]                       # each column holds one type (numbers, text or dates; None = blank)
+    highlight: set[tuple[int, int]] = field(default_factory=set)   # (row, column) cells to mark
 
 
 def _h(x: float) -> float:
@@ -63,10 +64,11 @@ def power_users_table(a: Analysis, eligible_only: bool = False) -> Table:
 
 
 def power_user_weeks_table(a: Analysis) -> Table:
-    rows = [[p.kind, p.name] + [(_h(p.weekly_total[w]) if w not in p.qualifying_weeks else f"{p.weekly_total[w]:.1f} *")
-                                for w in a.weeks]
-            for p in a.power_users if p.qualifying_weeks]
-    return Table(["Kind", "Name"] + [week_label(w) for w in a.weeks], rows)
+    """Weekly hours of everyone with a qualifying week; qualifying weeks are highlighted (numbers stay numbers)."""
+    people = [p for p in a.power_users if p.qualifying_weeks]
+    rows = [[p.kind, p.name] + [_h(p.weekly_total[w]) for w in a.weeks] for p in people]
+    marks = {(i, j + 2) for i, p in enumerate(people) for j, w in enumerate(a.weeks) if w in p.qualifying_weeks}
+    return Table(["Kind", "Name"] + [week_label(w) for w in a.weeks], rows, marks)
 
 
 def plan_groups_table(plans: list[Plan]) -> Table:
@@ -91,7 +93,7 @@ def occurrences_table(c: Compliance) -> Table:
     return Table(["Resource", "Week", "Slot", "Holder", "Status", "Reserved 48 h+ ahead", "First reserved",
                   "Used h", "Held h", "Utilization", "Other groups h", "Late cancellations", "Chargeable"],
                  [[o.slot.resource, week_label(o.week), o.slot.label(), o.slot.holder, o.status,
-                   "yes" if o.reserved_ahead else "no", o.first_created or "", _h(o.used_hours), _h(o.held_hours),
+                   "yes" if o.reserved_ahead else "no", o.first_created, _h(o.used_hours), _h(o.held_hours),
                    f"{o.utilization:.0%}", _h(o.other_hours), len(o.late_cancellations),
                    "yes" if o.chargeable_cancellation else ""]
                   for o in sorted(c.occurrences, key=lambda o: (o.slot.resource, o.start))])
@@ -134,7 +136,9 @@ def workbook(sheets: dict[str, Table], notes: list[str] | None = None) -> Workbo
             cell.font = Font(bold=True)
             cell.fill = PatternFill("solid", fgColor="DDEBF7")
         for row in table.rows:
-            ws.append([str(v) if not isinstance(v, (int, float, str, date)) else v for v in row])
+            ws.append([str(v) if v is not None and not isinstance(v, (int, float, str, date)) else v for v in row])
+        for r, c in table.highlight:
+            ws.cell(r + 2, c + 1).fill = PatternFill("solid", fgColor="FCE4D6")
         ws.freeze_panes = "A2"
         for i, header in enumerate(table.headers, start=1):
             width = max([len(str(header))] + [len(str(r[i - 1])) for r in table.rows[:200]])
